@@ -1,11 +1,77 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chat</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; margin: 0; background: #0b1020; color: #e6e6e6; display: grid; place-items: center; height: 100vh; }
+    .chat { width: min(900px, 92vw); height: min(75vh, 720px); background: #121832; border: 1px solid #24315c; border-radius: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.4); display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; }
+    header { padding: 14px 16px; background: #0f1630; border-bottom: 1px solid #1f2a52; display: flex; align-items: center; gap: 10px; }
+    header .dot { width: 10px; height: 10px; border-radius: 50%; background: #2ecc71; box-shadow: 0 0 10px #2ecc71aa; }
+    header h1 { font-size: 16px; font-weight: 600; margin: 0; color: #cfd8ff }
+    #messages { list-style: none; margin: 0; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    #messages li { padding: 10px 12px; border-radius: 12px; max-width: 75%; line-height: 1.3; white-space: pre-wrap; word-break: break-word; }
+    #messages li.self { align-self: flex-end; background: #3652ff; color: white; }
+    #messages li.other { align-self: flex-start; background: #0e1430; border: 1px solid #233061; }
+    #messages li.system { align-self: center; background: transparent; border: 1px dashed #3b4a85; color: #a7b2da; }
+    form { display: flex; gap: 10px; padding: 12px; background: #0f1630; border-top: 1px solid #1f2a52; }
+    input[type="text"] { flex: 1; padding: 12px 14px; border-radius: 10px; border: 1px solid #273361; background: #0b122f; color: #e6e6e6; outline: none; }
+    input[type="text"]::placeholder { color: #7f8db3; }
+    button { padding: 12px 16px; border-radius: 10px; border: 1px solid #3c51ff; background: #3c51ff; color: white; font-weight: 600; cursor: pointer; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+  </style>
 </head>
 <body>
-    <h1>This is AI Projects builder</h1>
+  <div class="chat">
+    <header>
+      <span class="dot"></span>
+      <h1>Realtime Chat</h1>
+    </header>
+    <ul id="messages"></ul>
+    <form id="form" autocomplete="off">
+      <input id="input" type="text" placeholder="Type a message..." />
+      <button type="submit">Send</button>
+    </form>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+
+    const form = document.getElementById('form');
+    const input = document.getElementById('input');
+    const messages = document.getElementById('messages');
+
+    let myId = null;
+
+    function addMessage({ user, text, timestamp }) {
+      const li = document.createElement('li');
+      const isSystem = user === 'system';
+      const isSelf = myId && user === myId;
+      li.className = isSystem ? 'system' : isSelf ? 'self' : 'other';
+      const time = new Date(timestamp).toLocaleTimeString();
+      li.textContent = isSystem ? `[${time}] ${text}` : `[${time}] ${user}: ${text}`;
+      messages.appendChild(li);
+      messages.scrollTop = messages.scrollHeight;
+    }
+
+    socket.on('you', function(id) {
+      myId = id;
+      addMessage({ user: 'system', text: `You joined as ${myId}`, timestamp: Date.now() });
+    });
+
+    form.addEventListener('submit', function(e) {
+      e.preventDefault();
+      const value = input.value.trim();
+      if (!value) return;
+      socket.emit('chat message', value);
+      input.value = '';
+    });
+
+    socket.on('chat message', function(message) {
+      addMessage(message);
+    });
+  </script>
 </body>
 </html>
